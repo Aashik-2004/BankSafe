@@ -1,4 +1,3 @@
-
 package com.edutech.progressive.service.impl;
 
 import java.sql.SQLException;
@@ -12,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.edutech.progressive.entity.Customers;
 import com.edutech.progressive.repository.CustomerRepository;
 import com.edutech.progressive.repository.AccountRepository;
+import com.edutech.progressive.repository.TransactionRepository;
 import com.edutech.progressive.service.CustomerService;
 
 @Service
@@ -23,7 +23,12 @@ public class CustomerServiceImplJpa implements CustomerService {
     private AccountRepository accountRepository;
 
     @Autowired
-    public CustomerServiceImplJpa(CustomerRepository customerRepository) {
+    private TransactionRepository transactionRepository;
+
+    @Autowired
+    public CustomerServiceImplJpa(
+            CustomerRepository customerRepository) {
+
         this.customerRepository = customerRepository;
     }
 
@@ -35,30 +40,44 @@ public class CustomerServiceImplJpa implements CustomerService {
     @Override
     public Customers getCustomerById(int customerId)
             throws SQLException {
-        return customerRepository.findById(customerId).orElse(null);
+
+        return customerRepository.findById(customerId)
+                .orElse(null);
     }
 
     @Override
-    public int addCustomer(Customers customers) throws SQLException {
-        Customers savedCustomer = customerRepository.save(customers);
+    public int addCustomer(Customers customers)
+            throws SQLException {
+
+        Customers savedCustomer =
+                customerRepository.save(customers);
+
         return savedCustomer.getCustomerId();
     }
 
     @Override
-    public void updateCustomer(Customers customers) throws SQLException {
+    public void updateCustomer(Customers customers)
+            throws SQLException {
+
         customerRepository.save(customers);
     }
 
     @Override
     @Transactional
-    public void deleteCustomer(int customerId) throws SQLException {
+    public void deleteCustomer(int customerId)
+            throws SQLException {
+
+        transactionRepository.deleteByCustomerId(customerId);
+
         accountRepository.deleteByCustomerCustomerId(customerId);
+
         customerRepository.deleteById(customerId);
     }
 
     @Override
     public List<Customers> getAllCustomersSortedByName()
             throws SQLException {
+
         return customerRepository.findAll(
                 Sort.by(Sort.Direction.ASC, "name"));
     }

@@ -1,12 +1,14 @@
-
 package com.edutech.progressive.service.impl;
 
 import com.edutech.progressive.entity.Accounts;
 import com.edutech.progressive.repository.AccountRepository;
+import com.edutech.progressive.repository.TransactionRepository;
 import com.edutech.progressive.service.AccountService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import javax.transaction.Transactional;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
@@ -17,7 +19,12 @@ public class AccountServiceImplJpa implements AccountService {
     private final AccountRepository accountRepository;
 
     @Autowired
-    public AccountServiceImplJpa(AccountRepository accountRepository) {
+    private TransactionRepository transactionRepository;
+
+    @Autowired
+    public AccountServiceImplJpa(
+            AccountRepository accountRepository) {
+
         this.accountRepository = accountRepository;
     }
 
@@ -29,7 +36,9 @@ public class AccountServiceImplJpa implements AccountService {
     @Override
     public List<Accounts> getAccountsByUser(int customerId)
             throws SQLException {
-        return accountRepository.getAccountsByCustomerCustomerId(customerId);
+
+        return accountRepository.getAccountsByCustomerCustomerId(
+                customerId);
     }
 
     @Override
@@ -39,7 +48,9 @@ public class AccountServiceImplJpa implements AccountService {
 
     @Override
     public int addAccount(Accounts accounts) {
+
         Accounts saved = accountRepository.save(accounts);
+
         return saved != null ? saved.getAccountId() : -1;
     }
 
@@ -49,15 +60,22 @@ public class AccountServiceImplJpa implements AccountService {
     }
 
     @Override
+    @Transactional
     public void deleteAccount(int accountId) {
+
+        transactionRepository.deleteByAccountId(accountId);
+
         accountRepository.deleteById(accountId);
     }
 
     @Override
     public List<Accounts> getAllAccountsSortedByBalance()
             throws SQLException {
+
         List<Accounts> accounts = accountRepository.findAll();
+
         Collections.sort(accounts);
+
         return accounts;
     }
 }
