@@ -1,8 +1,8 @@
-
 package com.edutech.progressive.controller;
 
 import com.edutech.progressive.entity.Customers;
 import com.edutech.progressive.entity.Transactions;
+import com.edutech.progressive.exception.CustomerAlreadyExistsException;
 import com.edutech.progressive.service.impl.CustomerServiceImplArraylist;
 import com.edutech.progressive.service.impl.CustomerServiceImplJpa;
 
@@ -28,9 +28,9 @@ public class CustomerController {
     @GetMapping
     public ResponseEntity<List<Customers>> getAllCustomers()
             throws SQLException {
-        return new ResponseEntity<>(
-                customerServiceJpa.getAllCustomers(),
-                HttpStatus.OK);
+
+        return ResponseEntity.ok(
+                customerServiceJpa.getAllCustomers());
     }
 
     @GetMapping("/{customerId}")
@@ -38,31 +38,58 @@ public class CustomerController {
             @PathVariable("customerId") int customerId)
             throws SQLException {
 
-        return new ResponseEntity<>(
-                customerServiceJpa.getCustomerById(customerId),
-                HttpStatus.OK);
+        Customers customer =
+                customerServiceJpa.getCustomerById(customerId);
+
+        if (customer == null) {
+
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(customer);
     }
 
     @PostMapping
-    public ResponseEntity<Integer> addCustomer(
+    public ResponseEntity<?> addCustomer(
             @RequestBody Customers customers)
             throws SQLException {
 
-        int result = customerServiceJpa.addCustomer(customers);
+        try {
 
-        return new ResponseEntity<>(result, HttpStatus.CREATED);
+            int result = customerServiceJpa.addCustomer(customers);
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(result);
+
+        } catch (CustomerAlreadyExistsException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 
     @PutMapping("/{customerId}")
-    public ResponseEntity<Void> updateCustomer(
+    public ResponseEntity<?> updateCustomer(
             @PathVariable("customerId") int customerId,
             @RequestBody Customers customers)
             throws SQLException {
 
-        customers.setCustomerId(customerId);
-        customerServiceJpa.updateCustomer(customers);
+        try {
 
-        return new ResponseEntity<>(HttpStatus.OK);
+            customers.setCustomerId(customerId);
+
+            customerServiceJpa.updateCustomer(customers);
+
+            return ResponseEntity.ok().build();
+
+        } catch (CustomerAlreadyExistsException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+        }
     }
 
     @DeleteMapping("/{customerId}")
@@ -72,7 +99,7 @@ public class CustomerController {
 
         customerServiceJpa.deleteCustomer(customerId);
 
-        return new ResponseEntity<>(HttpStatus.OK);
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/{customerId}/transactions")
@@ -80,8 +107,7 @@ public class CustomerController {
             getAllTransactionsByCustomerId(
                     @PathVariable("customerId") int customerId) {
 
-        return new ResponseEntity<>(
-                Collections.emptyList(), HttpStatus.OK);
+        return ResponseEntity.ok(Collections.emptyList());
     }
 
     @GetMapping("/fromArrayList")
@@ -89,9 +115,8 @@ public class CustomerController {
             getAllCustomersFromArrayList()
             throws SQLException {
 
-        return new ResponseEntity<>(
-                customerServiceArrayList.getAllCustomers(),
-                HttpStatus.OK);
+        return ResponseEntity.ok(
+                customerServiceArrayList.getAllCustomers());
     }
 
     @GetMapping("/fromArrayList/all")
@@ -99,9 +124,9 @@ public class CustomerController {
             getAllCustomersSortedByNameFromArrayList()
             throws SQLException {
 
-        return new ResponseEntity<>(
-                customerServiceArrayList.getAllCustomersSortedByName(),
-                HttpStatus.OK);
+        return ResponseEntity.ok(
+                customerServiceArrayList
+                        .getAllCustomersSortedByName());
     }
 
     @PostMapping("/toArrayList")
@@ -109,8 +134,11 @@ public class CustomerController {
             @RequestBody Customers customers)
             throws SQLException {
 
-        int result = customerServiceArrayList.addCustomer(customers);
+        int result =
+                customerServiceArrayList.addCustomer(customers);
 
-        return new ResponseEntity<>(result, HttpStatus.CREATED);
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(result);
     }
 }

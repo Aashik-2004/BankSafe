@@ -63,4 +63,11 @@ public class Transactions
             public void setTransactionDate(Date transactionDate) {
                 this.transactionDate = transactionDate;
             }
+            public Accounts getAccounts() {
+                return this.account;
+}
+
+public void setAccounts(Accounts accounts) {
+    this.account = accounts;
+}
         } 

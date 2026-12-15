@@ -9,6 +9,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.edutech.progressive.entity.Customers;
+import com.edutech.progressive.exception.CustomerAlreadyExistsException;
 import com.edutech.progressive.repository.CustomerRepository;
 import com.edutech.progressive.repository.AccountRepository;
 import com.edutech.progressive.repository.TransactionRepository;
@@ -49,6 +50,16 @@ public class CustomerServiceImplJpa implements CustomerService {
     public int addCustomer(Customers customers)
             throws SQLException {
 
+        Customers existingCustomer =
+                customerRepository.findByEmail(
+                        customers.getEmail());
+
+        if (existingCustomer != null) {
+            throw new CustomerAlreadyExistsException(
+                    "Customer already exists with email: "
+                            + customers.getEmail());
+        }
+
         Customers savedCustomer =
                 customerRepository.save(customers);
 
@@ -58,6 +69,19 @@ public class CustomerServiceImplJpa implements CustomerService {
     @Override
     public void updateCustomer(Customers customers)
             throws SQLException {
+
+        Customers existingCustomer =
+                customerRepository.findByEmail(
+                        customers.getEmail());
+
+        if (existingCustomer != null
+                && existingCustomer.getCustomerId()
+                != customers.getCustomerId()) {
+
+            throw new CustomerAlreadyExistsException(
+                    "Customer already exists with email: "
+                            + customers.getEmail());
+        }
 
         customerRepository.save(customers);
     }

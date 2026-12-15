@@ -1,15 +1,20 @@
 package com.edutech.progressive.controller;
 
 import com.edutech.progressive.entity.Transactions;
+
+import com.edutech.progressive.exception.AccountNotFoundException;
+import com.edutech.progressive.exception.OutOfBalanceException;
+import com.edutech.progressive.exception.WithdrawalLimitException;
+
 import com.edutech.progressive.service.impl.TransactionServiceImplJpa;
 import com.edutech.progressive.service.impl.AccountServiceImplJpa;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.SQLException;
-import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -29,56 +34,104 @@ public class TransactionController {
     }
 
     @GetMapping
-    public List<Transactions> getAllTransactions() {
-        return transactionServiceImplJpa.getAllTransactions();
+    public ResponseEntity<List<Transactions>> getAllTransactions() {
+
+        return ResponseEntity.ok(
+                transactionServiceImplJpa.getAllTransactions());
     }
 
     @GetMapping("/{transactionId}")
-    public Transactions getTransactionById(
+    public ResponseEntity<Transactions> getTransactionById(
             @PathVariable("transactionId") int transactionId) {
 
-        return transactionServiceImplJpa.getTransactionById(
-                transactionId);
+        Transactions transaction =
+                transactionServiceImplJpa.getTransactionById(
+                        transactionId);
+
+        if (transaction == null) {
+
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(transaction);
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public int addTransaction(
+    public ResponseEntity<?> addTransaction(
             @RequestBody Transactions transaction) {
 
         try {
-            return transactionServiceImplJpa.addTransaction(transaction);
+
+            int result =
+                    transactionServiceImplJpa
+                            .addTransaction(transaction);
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(result);
+
+        } catch (WithdrawalLimitException | OutOfBalanceException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.BAD_REQUEST)
+                    .body(e.getMessage());
+
+        } catch (AccountNotFoundException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(e.getMessage());
+
         } catch (SQLException e) {
-            return -1;
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(e.getMessage());
         }
     }
 
     @PutMapping("/{transactionId}")
-    public void updateTransaction(
+    public ResponseEntity<Void> updateTransaction(
             @PathVariable("transactionId") int transactionId,
             @RequestBody Transactions transaction) {
 
         transaction.setTransactionId(transactionId);
 
         transactionServiceImplJpa.updateTransaction(transaction);
+
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{transactionId}")
-    public void deleteTransaction(
+    public ResponseEntity<Void> deleteTransaction(
             @PathVariable("transactionId") int transactionId) {
 
         transactionServiceImplJpa.deleteTransaction(transactionId);
+
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/user/{customerId}")
-    public List<Transactions> getAllTransactionsByCustomerId(
+    public ResponseEntity<?> getAllTransactionsByCustomerId(
             @PathVariable("customerId") int customerId) {
 
         try {
-            return transactionServiceImplJpa
-                    .getTransactionsByCustomerId(customerId);
+
+            return ResponseEntity.ok(
+                    transactionServiceImplJpa
+                            .getTransactionsByCustomerId(customerId));
+
+        } catch (AccountNotFoundException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(e.getMessage());
+
         } catch (SQLException e) {
-            return Collections.emptyList();
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(e.getMessage());
         }
     }
 }

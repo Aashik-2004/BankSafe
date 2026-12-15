@@ -1,6 +1,7 @@
 package com.edutech.progressive.service.impl;
 
 import com.edutech.progressive.entity.Accounts;
+import com.edutech.progressive.exception.AccountNotFoundException;
 import com.edutech.progressive.repository.AccountRepository;
 import com.edutech.progressive.repository.TransactionRepository;
 import com.edutech.progressive.service.AccountService;
@@ -37,13 +38,22 @@ public class AccountServiceImplJpa implements AccountService {
     public List<Accounts> getAccountsByUser(int customerId)
             throws SQLException {
 
-        return accountRepository.getAccountsByCustomerCustomerId(
-                customerId);
+        return accountRepository
+                .getAccountsByCustomerCustomerId(customerId);
     }
 
     @Override
     public Accounts getAccountById(int accountId) {
-        return accountRepository.findByAccountId(accountId);
+
+        Accounts account =
+                accountRepository.findByAccountId(accountId);
+
+        if (account == null) {
+            throw new AccountNotFoundException(
+                    "Account not found with ID: " + accountId);
+        }
+
+        return account;
     }
 
     @Override

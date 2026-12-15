@@ -1,13 +1,15 @@
-
 package com.edutech.progressive.controller;
 
 import com.edutech.progressive.entity.Accounts;
+import com.edutech.progressive.exception.AccountNotFoundException;
 import com.edutech.progressive.service.impl.AccountServiceImplJpa;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -16,52 +18,99 @@ public class AccountController {
 
     private final AccountServiceImplJpa accountServiceImplJpa;
 
-    public AccountController(AccountServiceImplJpa accountServiceImplJpa) {
+    public AccountController(
+            AccountServiceImplJpa accountServiceImplJpa) {
+
         this.accountServiceImplJpa = accountServiceImplJpa;
     }
 
     @GetMapping
-    public List<Accounts> getAllAccounts() throws SQLException {
-        return accountServiceImplJpa.getAllAccounts();
+    public ResponseEntity<List<Accounts>> getAllAccounts() {
+
+        try {
+            return ResponseEntity.ok(
+                    accountServiceImplJpa.getAllAccounts());
+
+        } catch (SQLException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Collections.emptyList());
+        }
     }
 
     @GetMapping("/{accountId}")
-    public Accounts getAccountById(
+    public ResponseEntity<?> getAccountById(
             @PathVariable("accountId") int accountId) {
-        return accountServiceImplJpa.getAccountById(accountId);
+
+        try {
+
+            return ResponseEntity.ok(
+                    accountServiceImplJpa.getAccountById(
+                            accountId));
+
+        } catch (AccountNotFoundException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(e.getMessage());
+        }
     }
 
     @GetMapping("/user/{userId}")
-    public List<Accounts> getAccountsByUser(
-            @PathVariable("userId") String userId)
-            throws SQLException {
-        return accountServiceImplJpa.getAccountsByUser(
-                Integer.parseInt(userId));
+    public ResponseEntity<List<Accounts>> getAccountsByUser(
+            @PathVariable("userId") String userId) {
+
+        try {
+
+            return ResponseEntity.ok(
+                    accountServiceImplJpa.getAccountsByUser(
+                            Integer.parseInt(userId)));
+
+        } catch (SQLException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Collections.emptyList());
+        }
     }
 
-   @PostMapping
-@ResponseStatus(HttpStatus.CREATED)
-public int addAccount(@RequestBody Accounts accounts) {
-    return accountServiceImplJpa.addAccount(accounts);
-}
+    @PostMapping
+    public ResponseEntity<Integer> addAccount(
+            @RequestBody Accounts accounts) {
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(accountServiceImplJpa.addAccount(accounts));
+    }
 
     @PutMapping("/{accountId}")
-    public void updateAccount(
+    public ResponseEntity<Void> updateAccount(
             @PathVariable("accountId") int accountId,
             @RequestBody Accounts accounts) {
+
         accounts.setAccountId(accountId);
+
         accountServiceImplJpa.updateAccount(accounts);
+
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{accountId}")
-    public void deleteAccount(
+    public ResponseEntity<Void> deleteAccount(
             @PathVariable("accountId") int accountId) {
+
         accountServiceImplJpa.deleteAccount(accountId);
+
+        return ResponseEntity.ok().build();
     }
 
     @GetMapping("/sortedByBalance")
-    public List<Accounts> getAllAccountsSortedByBalance()
-            throws SQLException {
-        return accountServiceImplJpa.getAllAccountsSortedByBalance();
+    public ResponseEntity<List<Accounts>>
+            getAllAccountsSortedByBalance() throws SQLException {
+
+        return ResponseEntity.ok(
+                accountServiceImplJpa
+                        .getAllAccountsSortedByBalance());
     }
 }
