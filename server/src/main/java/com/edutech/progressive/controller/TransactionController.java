@@ -12,6 +12,7 @@ import com.edutech.progressive.service.impl.AccountServiceImplJpa;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.SQLException;
@@ -41,12 +42,14 @@ public class TransactionController {
     }
 
     @GetMapping("/{transactionId}")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsTransaction(authentication.name, #p0)")
     public ResponseEntity<Transactions> getTransactionById(
             @PathVariable("transactionId") int transactionId) {
 
         Transactions transaction =
-                transactionServiceImplJpa.getTransactionById(
-                        transactionId);
+                transactionServiceImplJpa
+                        .getTransactionById(transactionId);
 
         if (transaction == null) {
 
@@ -57,36 +60,58 @@ public class TransactionController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsAccount(authentication.name, #p0.accountId)")
     public ResponseEntity<?> addTransaction(
             @RequestBody Transactions transaction) {
 
         try {
 
-            int result =
-                    transactionServiceImplJpa
-                            .addTransaction(transaction);
+            double amount = transaction.getAmount();
+            String type = transaction.getTransactionType();
 
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
+            if (!Double.isFinite(amount) || amount <= 0) {
+
+                return ResponseEntity.badRequest()
+                        .body("Transaction amount must be positive");
+            }
+
+            if (!"CREDIT".equalsIgnoreCase(type)
+                    && !"DEPOSIT".equalsIgnoreCase(type)
+                    && !"DEBIT".equalsIgnoreCase(type)
+                    && !"WITHDRAWAL".equalsIgnoreCase(type)
+                    && !"WITHDRAW".equalsIgnoreCase(type)) {
+
+                return ResponseEntity.badRequest()
+                        .body("Invalid transaction type");
+            }
+
+            accountServiceImplJpa.getAccountById(
+                    transaction.getAccountId());
+
+            transaction.setTransactionId(0);
+
+            int result = transactionServiceImplJpa
+                    .addTransaction(transaction);
+
+            return ResponseEntity.status(HttpStatus.CREATED)
                     .body(result);
 
         } catch (WithdrawalLimitException | OutOfBalanceException e) {
 
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(e.getMessage());
 
         } catch (AccountNotFoundException e) {
 
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(e.getMessage());
 
         } catch (SQLException e) {
 
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(e.getMessage());
+                    .body("Unable to complete transaction");
         }
     }
 
@@ -108,10 +133,12 @@ public class TransactionController {
 
         transactionServiceImplJpa.deleteTransaction(transactionId);
 
-        return ResponseEntity.ok().build();
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/user/{customerId}")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsCustomer(authentication.name, #p0)")
     public ResponseEntity<?> getAllTransactionsByCustomerId(
             @PathVariable("customerId") int customerId) {
 
@@ -123,15 +150,14 @@ public class TransactionController {
 
         } catch (AccountNotFoundException e) {
 
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(e.getMessage());
 
         } catch (SQLException e) {
 
             return ResponseEntity
                     .status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(e.getMessage());
+                    .body("Unable to retrieve transactions");
         }
     }
 }

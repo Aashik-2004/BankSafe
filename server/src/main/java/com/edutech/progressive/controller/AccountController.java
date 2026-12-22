@@ -6,6 +6,7 @@ import com.edutech.progressive.service.impl.AccountServiceImplJpa;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.SQLException;
@@ -28,6 +29,7 @@ public class AccountController {
     public ResponseEntity<List<Accounts>> getAllAccounts() {
 
         try {
+
             return ResponseEntity.ok(
                     accountServiceImplJpa.getAllAccounts());
 
@@ -40,24 +42,26 @@ public class AccountController {
     }
 
     @GetMapping("/{accountId}")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsAccount(authentication.name, #p0)")
     public ResponseEntity<?> getAccountById(
             @PathVariable("accountId") int accountId) {
 
         try {
 
             return ResponseEntity.ok(
-                    accountServiceImplJpa.getAccountById(
-                            accountId));
+                    accountServiceImplJpa.getAccountById(accountId));
 
         } catch (AccountNotFoundException e) {
 
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(e.getMessage());
         }
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsCustomer(authentication.name, #p0)")
     public ResponseEntity<List<Accounts>> getAccountsByUser(
             @PathVariable("userId") String userId) {
 
@@ -66,6 +70,10 @@ public class AccountController {
             return ResponseEntity.ok(
                     accountServiceImplJpa.getAccountsByUser(
                             Integer.parseInt(userId)));
+
+        } catch (NumberFormatException e) {
+
+            return ResponseEntity.badRequest().build();
 
         } catch (SQLException e) {
 
@@ -79,8 +87,7 @@ public class AccountController {
     public ResponseEntity<Integer> addAccount(
             @RequestBody Accounts accounts) {
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
+        return ResponseEntity.status(HttpStatus.CREATED)
                 .body(accountServiceImplJpa.addAccount(accounts));
     }
 
@@ -102,7 +109,7 @@ public class AccountController {
 
         accountServiceImplJpa.deleteAccount(accountId);
 
-        return ResponseEntity.ok().build();
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/sortedByBalance")

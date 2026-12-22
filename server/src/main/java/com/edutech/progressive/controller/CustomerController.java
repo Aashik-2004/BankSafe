@@ -3,16 +3,18 @@ package com.edutech.progressive.controller;
 import com.edutech.progressive.entity.Customers;
 import com.edutech.progressive.entity.Transactions;
 import com.edutech.progressive.exception.CustomerAlreadyExistsException;
+import com.edutech.progressive.exception.AccountNotFoundException;
 import com.edutech.progressive.service.impl.CustomerServiceImplArraylist;
 import com.edutech.progressive.service.impl.CustomerServiceImplJpa;
+import com.edutech.progressive.service.impl.TransactionServiceImplJpa;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.sql.SQLException;
-import java.util.Collections;
 import java.util.List;
 
 @RestController
@@ -25,6 +27,9 @@ public class CustomerController {
     @Autowired
     private CustomerServiceImplJpa customerServiceJpa;
 
+    @Autowired
+    private TransactionServiceImplJpa transactionServiceImplJpa;
+
     @GetMapping
     public ResponseEntity<List<Customers>> getAllCustomers()
             throws SQLException {
@@ -34,6 +39,8 @@ public class CustomerController {
     }
 
     @GetMapping("/{customerId}")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsCustomer(authentication.name, #p0)")
     public ResponseEntity<Customers> getCustomerById(
             @PathVariable("customerId") int customerId)
             throws SQLException {
@@ -42,7 +49,6 @@ public class CustomerController {
                 customerServiceJpa.getCustomerById(customerId);
 
         if (customer == null) {
-
             return ResponseEntity.notFound().build();
         }
 
@@ -58,19 +64,24 @@ public class CustomerController {
 
             int result = customerServiceJpa.addCustomer(customers);
 
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
+            return ResponseEntity.status(HttpStatus.CREATED)
                     .body(result);
 
         } catch (CustomerAlreadyExistsException e) {
 
-            return ResponseEntity
-                    .status(HttpStatus.CONFLICT)
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
                     .body(e.getMessage());
         }
     }
 
     @PutMapping("/{customerId}")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsCustomer(authentication.name, #p0)")
     public ResponseEntity<?> updateCustomer(
             @PathVariable("customerId") int customerId,
             @RequestBody Customers customers)
@@ -86,8 +97,12 @@ public class CustomerController {
 
         } catch (CustomerAlreadyExistsException e) {
 
-            return ResponseEntity
-                    .status(HttpStatus.CONFLICT)
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(e.getMessage());
+
+        } catch (IllegalArgumentException e) {
+
+            return ResponseEntity.badRequest()
                     .body(e.getMessage());
         }
     }
@@ -99,15 +114,32 @@ public class CustomerController {
 
         customerServiceJpa.deleteCustomer(customerId);
 
-        return ResponseEntity.ok().build();
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{customerId}/transactions")
+    @PreAuthorize("hasAuthority('ADMIN') or " +
+            "@customerLoginService.ownsCustomer(authentication.name, #p0)")
     public ResponseEntity<List<Transactions>>
             getAllTransactionsByCustomerId(
                     @PathVariable("customerId") int customerId) {
 
-        return ResponseEntity.ok(Collections.emptyList());
+        try {
+
+            return ResponseEntity.ok(
+                    transactionServiceImplJpa
+                            .getTransactionsByCustomerId(customerId));
+
+        } catch (AccountNotFoundException e) {
+
+            return ResponseEntity.notFound().build();
+
+        } catch (SQLException e) {
+
+            return ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .build();
+        }
     }
 
     @GetMapping("/fromArrayList")
@@ -137,8 +169,7 @@ public class CustomerController {
         int result =
                 customerServiceArrayList.addCustomer(customers);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
+        return ResponseEntity.status(HttpStatus.CREATED)
                 .body(result);
     }
 }
