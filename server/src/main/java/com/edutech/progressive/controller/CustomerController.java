@@ -20,7 +20,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/customers")
 public class CustomerController {
-
     @Autowired
     private CustomerServiceImplArraylist customerServiceArrayList;
 
